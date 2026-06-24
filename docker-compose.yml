@@ -1,0 +1,78 @@
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: postgres_db
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: trips_db
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+
+
+  ingestion_service:
+
+    build:
+      context: .
+      dockerfile: ingestion_service/Dockerfile
+
+    volumes:
+      - ./data:/app/data
+
+    depends_on:
+
+      postgres:
+        condition: service_healthy
+
+
+
+
+  processing_service:
+
+    build:
+      context: .
+      dockerfile: processing_service/Dockerfile
+
+    volumes:
+      - ./data:/app/data
+
+    depends_on:
+
+      postgres:
+        condition: service_healthy
+
+      ingestion_service:
+        condition: service_completed_successfully
+
+
+
+
+  delivery_service:
+
+    build:
+      context: .
+      dockerfile: delivery_service/Dockerfile
+
+    volumes:
+      - ./data:/app/data
+
+    depends_on:
+
+      postgres:
+        condition: service_healthy
+
+      processing_service:
+        condition: service_completed_successfully
